@@ -1,5 +1,6 @@
 #!/bin/bash
 #SBATCH -J bcftools_stats
+#SBATCH -c 8
 #SBATCH --mem=20gb
 #SBATCH --time=10:00:00
 #SBATCH -o %x_%j.log
@@ -9,14 +10,18 @@ date
 echo
 
 # Load conda
+module purge
 cond=~/.conda_for_sbatch.sh
-if [[ -a "$cond" ]]
+if [[ -f "$cond" ]]
 then
   source "$cond"
 else
   echo "Error on source of $cond"
   exit 1
 fi
+
+# Multithread support
+nthrd="${SLURM_CPUS_PER_TASK:-1}"
 
 # Input
 in_vcf="$1"
@@ -41,11 +46,10 @@ bcftools --version
 echo
 
 # Run bcftools stats on input VCF
-cmd=(
-  bcftools stats "$in_vcf"
-)
-echo "${cmd[*]} > $out_stats"
-"${cmd[@]}" > "$out_stats"
+echo "Saving output to: $out_stats"
+set -x
+bcftools stats --threads "$nthrd" "$in_vcf" > "$out_stats"
+{ set +x; } 2>/dev/null
 
 # Done
 echo
